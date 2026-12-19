@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["FrameRateMatchingStrategy"],"struct":["Settings"]};
+window.SIDEBAR_ITEMS = {"enum":["FrameRateMatchingStrategy"],"fn":["default_continue_watching_style"],"struct":["AppearanceSettings","BoardSpotlight","Settings"]};

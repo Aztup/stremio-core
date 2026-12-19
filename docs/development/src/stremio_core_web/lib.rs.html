@@ -72,20 +72,33 @@
 <a href="#71" id="71">71</a>
 <a href="#72" id="72">72</a>
 <a href="#73" id="73">73</a>
-<a href="#74" id="74">74</a></pre></div><pre class="rust"><code><span class="attr">#![allow(clippy::module_inception)]
-#![allow(deprecated)]
-#![allow(clippy::all)]
+<a href="#74" id="74">74</a>
+<a href="#75" id="75">75</a>
+<a href="#76" id="76">76</a>
+<a href="#77" id="77">77</a>
+<a href="#78" id="78">78</a>
+<a href="#79" id="79">79</a>
+<a href="#80" id="80">80</a>
+<a href="#81" id="81">81</a>
+<a href="#82" id="82">82</a>
+<a href="#83" id="83">83</a>
+<a href="#84" id="84">84</a></pre></div><pre class="rust"><code><span class="attr">#![allow(deprecated)]
 
 </span><span class="kw">pub mod </span>model {
     <span class="attr">#[cfg(feature = <span class="string">"wasm"</span>)]
     </span><span class="kw">pub use </span>{
-        deep_links_ext::DeepLinksExt, model::<span class="kw-2">*</span>, serialize_calendar::serialize_calendar,
+        deep_links_ext::DeepLinksExt, model::<span class="kw-2">*</span>, serialize_board_catalogs::serialize_board_catalogs,
+        serialize_calendar::serialize_calendar,
         serialize_continue_watching_preview::serialize_continue_watching_preview,
         serialize_ctx::serialize_ctx, serialize_data_export::serialize_data_export,
-        serialize_discover::serialize_discover,
+        serialize_discover::serialize_discover, serialize_downloads::serialize_downloads,
         serialize_installed_addons::serialize_installed_addons,
-        serialize_library::serialize_library, serialize_local_search::serialize_local_search,
+        serialize_library::serialize_library,
+        serialize_live_tv_continue_watching::serialize_live_tv_continue_watching,
+        serialize_live_tv_guide::serialize_live_tv_guide,
+        serialize_local_search::serialize_local_search,
         serialize_meta_details::serialize_meta_details, serialize_player::serialize_player,
+        serialize_profiles_manager::serialize_profiles_manager,
         serialize_remote_addons::serialize_remote_addons,
         serialize_streaming_server::serialize_streaming_server,
     };
@@ -110,8 +123,10 @@
         <span class="kw">mod </span>addons_deep_links;
         <span class="kw">mod </span>calendar_deep_links;
         <span class="kw">mod </span>discover_deep_links;
+        <span class="kw">mod </span>download_deep_links;
         <span class="kw">mod </span>library_deep_links;
         <span class="kw">mod </span>library_item_deep_links;
+        <span class="kw">mod </span>live_tv_guide_deep_links;
         <span class="kw">mod </span>local_search_deep_links;
         <span class="kw">mod </span>meta_item_deep_links;
         <span class="kw">mod </span>search_history_deep_links;
@@ -122,17 +137,22 @@
     <span class="attr">#[cfg(feature = <span class="string">"wasm"</span>)]
     </span><span class="kw">mod </span>model;
 
+    <span class="kw">pub mod </span>serialize_board_catalogs;
     <span class="kw">pub mod </span>serialize_calendar;
     <span class="kw">pub mod </span>serialize_catalogs_with_extra;
     <span class="kw">pub mod </span>serialize_continue_watching_preview;
     <span class="kw">pub mod </span>serialize_ctx;
     <span class="kw">pub mod </span>serialize_data_export;
     <span class="kw">pub mod </span>serialize_discover;
+    <span class="kw">pub mod </span>serialize_downloads;
     <span class="kw">pub mod </span>serialize_installed_addons;
     <span class="kw">pub mod </span>serialize_library;
+    <span class="kw">pub mod </span>serialize_live_tv_continue_watching;
+    <span class="kw">pub mod </span>serialize_live_tv_guide;
     <span class="kw">pub mod </span>serialize_local_search;
     <span class="kw">pub mod </span>serialize_meta_details;
     <span class="kw">pub mod </span>serialize_player;
+    <span class="kw">pub mod </span>serialize_profiles_manager;
     <span class="kw">pub mod </span>serialize_remote_addons;
     <span class="kw">pub mod </span>serialize_streaming_server;
 }

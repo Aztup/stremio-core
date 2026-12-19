@@ -357,10 +357,36 @@
 <a href="#356" id="356">356</a>
 <a href="#357" id="357">357</a>
 <a href="#358" id="358">358</a>
-<a href="#359" id="359">359</a></pre></div><pre class="rust"><code><span class="kw">use </span>std::sync::RwLock;
+<a href="#359" id="359">359</a>
+<a href="#360" id="360">360</a>
+<a href="#361" id="361">361</a>
+<a href="#362" id="362">362</a>
+<a href="#363" id="363">363</a>
+<a href="#364" id="364">364</a>
+<a href="#365" id="365">365</a>
+<a href="#366" id="366">366</a>
+<a href="#367" id="367">367</a>
+<a href="#368" id="368">368</a>
+<a href="#369" id="369">369</a>
+<a href="#370" id="370">370</a>
+<a href="#371" id="371">371</a>
+<a href="#372" id="372">372</a>
+<a href="#373" id="373">373</a>
+<a href="#374" id="374">374</a>
+<a href="#375" id="375">375</a>
+<a href="#376" id="376">376</a>
+<a href="#377" id="377">377</a>
+<a href="#378" id="378">378</a>
+<a href="#379" id="379">379</a>
+<a href="#380" id="380">380</a>
+<a href="#381" id="381">381</a>
+<a href="#382" id="382">382</a>
+<a href="#383" id="383">383</a>
+<a href="#384" id="384">384</a>
+<a href="#385" id="385">385</a>
+<a href="#386" id="386">386</a></pre></div><pre class="rust"><code><span class="kw">use </span>std::sync::RwLock;
 
-<span class="kw">use </span>enclose::enclose;
-<span class="kw">use </span>futures::{future, try_join, FutureExt, StreamExt};
+<span class="kw">use </span>futures::{future, try_join, FutureExt, StreamExt, TryFutureExt};
 <span class="kw">use </span>gloo_utils::format::JsValueSerdeExt;
 <span class="kw">use </span>once_cell::sync::Lazy;
 <span class="kw">use </span>serde::Serialize;
@@ -370,27 +396,30 @@
 
 <span class="kw">use </span>stremio_core::{
     constants::{
-        DISMISSED_EVENTS_STORAGE_KEY, LIBRARY_RECENT_STORAGE_KEY, LIBRARY_STORAGE_KEY,
-        NOTIFICATIONS_STORAGE_KEY, PROFILE_STORAGE_KEY, SEARCH_HISTORY_STORAGE_KEY,
-        STREAMING_SERVER_URLS_STORAGE_KEY, STREAMS_STORAGE_KEY,
+        CONTENT_SETTINGS_STORAGE_KEY, DISMISSED_EVENTS_STORAGE_KEY, LIBRARY_RECENT_STORAGE_KEY,
+        LIBRARY_STORAGE_KEY, NOTIFICATIONS_STORAGE_KEY, PROFILE_STORAGE_KEY,
+        REMOTE_CONFIG_STORAGE_KEY, SEARCH_HISTORY_STORAGE_KEY, STREAMING_SERVER_URLS_STORAGE_KEY,
+        STREAMS_STORAGE_KEY, STREAM_PRESETS_STORAGE_KEY,
     },
     models::common::Loadable,
     runtime::{msg::Action, Env, EnvError, Runtime, RuntimeAction, RuntimeEvent},
     types::{
+        content_settings::ContentSettingsBucket,
         events::DismissedEventsBucket,
         library::LibraryBucket,
         notifications::NotificationsBucket,
         profile::Profile,
+        remote_config::RemoteConfigBucket,
         resource::{Stream, StreamSource},
         search_history::SearchHistoryBucket,
         server_urls::ServerUrlsBucket,
+        stream_presets::StreamPresetsBucket,
         streams::StreamsBucket,
     },
 };
 
 <span class="kw">use crate</span>::{
     env::WebEnv,
-    event::WebEvent,
     model::{WebModel, WebModelField},
 };
 
@@ -474,10 +503,14 @@
                 WebEnv::get_storage::&lt;LibraryBucket&gt;(LIBRARY_RECENT_STORAGE_KEY),
                 WebEnv::get_storage::&lt;LibraryBucket&gt;(LIBRARY_STORAGE_KEY),
                 WebEnv::get_storage::&lt;StreamsBucket&gt;(STREAMS_STORAGE_KEY),
+                WebEnv::get_storage::&lt;ContentSettingsBucket&gt;(CONTENT_SETTINGS_STORAGE_KEY),
+                WebEnv::get_storage::&lt;StreamPresetsBucket&gt;(STREAM_PRESETS_STORAGE_KEY),
                 WebEnv::get_storage::&lt;ServerUrlsBucket&gt;(STREAMING_SERVER_URLS_STORAGE_KEY),
                 WebEnv::get_storage::&lt;NotificationsBucket&gt;(NOTIFICATIONS_STORAGE_KEY),
                 WebEnv::get_storage::&lt;SearchHistoryBucket&gt;(SEARCH_HISTORY_STORAGE_KEY),
                 WebEnv::get_storage::&lt;DismissedEventsBucket&gt;(DISMISSED_EVENTS_STORAGE_KEY),
+                WebEnv::get_storage::&lt;RemoteConfigBucket&gt;(REMOTE_CONFIG_STORAGE_KEY)
+                    .or_else(|<span class="kw">_</span>| future::ok(<span class="prelude-val">None</span>)),
             );
             <span class="kw">match </span>storage_result {
                 <span class="prelude-val">Ok</span>((
@@ -485,10 +518,13 @@
                     recent_bucket,
                     other_bucket,
                     streams_bucket,
+                    content_settings_bucket,
+                    stream_presets_bucket,
                     server_urls_bucket,
                     notifications_bucket,
                     search_history_bucket,
                     dismissed_events_bucket,
+                    remote_config_bucket,
                 )) =&gt; {
                     <span class="kw">let </span>profile = profile.unwrap_or_default();
                     <span class="kw">let </span><span class="kw-2">mut </span>library = LibraryBucket::new(profile.uid(), <span class="macro">vec!</span>[]);
@@ -500,6 +536,11 @@
                     };
                     <span class="kw">let </span>streams_bucket =
                         streams_bucket.unwrap_or_else(|| StreamsBucket::new(profile.uid()));
+                    <span class="kw">let </span>content_settings_bucket = content_settings_bucket
+                        .filter(|bucket| bucket.uid == profile.uid())
+                        .unwrap_or(ContentSettingsBucket::new(profile.uid()));
+                    <span class="kw">let </span>stream_presets_bucket =
+                        stream_presets_bucket.unwrap_or(StreamPresetsBucket::new(profile.uid()));
                     <span class="kw">let </span>server_urls_bucket =
                         server_urls_bucket
                             .unwrap_or(ServerUrlsBucket::new::&lt;WebEnv&gt;(profile.uid()));
@@ -513,10 +554,13 @@
                         profile,
                         library,
                         streams_bucket,
+                        content_settings_bucket,
+                        stream_presets_bucket,
                         server_urls_bucket,
                         notifications_bucket,
                         search_history_bucket,
                         dismissed_events_bucket,
+                        remote_config_bucket,
                     );
                     <span class="kw">let </span>(runtime, rx) = Runtime::&lt;WebEnv, <span class="kw">_</span>&gt;::new(
                         model,
@@ -524,9 +568,12 @@
                         <span class="number">1000</span>,
                     );
                     WebEnv::exec_concurrent(rx.for_each(<span class="kw">move </span>|event| {
-                        <span class="kw">if let </span>RuntimeEvent::CoreEvent(event) = <span class="kw-2">&amp;</span>event {
-                            WebEnv::exec_concurrent(WebEnv::get_location_hash().then(
-                                <span class="macro">enclose!</span>((event) <span class="kw">move </span>|location_hash| <span class="kw">async move </span>{
+                        <span class="kw">if let </span><span class="prelude-val">Some</span>((name, data)) = <span class="kw">match </span><span class="kw-2">&amp;</span>event {
+                            RuntimeEvent::CoreEvent(event) =&gt; WebEnv::core_event_analytics(event),
+                            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+                        } {
+                            WebEnv::exec_concurrent(WebEnv::get_location_hash().map(
+                                <span class="kw">move </span>|location_hash| {
                                     <span class="kw">let </span>runtime = RUNTIME.read().expect(<span class="string">"runtime read failed"</span>);
                                     <span class="kw">let </span>runtime = runtime
                                         .as_ref()
@@ -534,17 +581,21 @@
                                         .as_ref()
                                         .expect(<span class="string">"runtime is not ready"</span>);
                                     <span class="kw">let </span>model = runtime.model().expect(<span class="string">"model read failed"</span>);
-                                    <span class="kw">let </span>path = location_hash.split(<span class="string">'#'</span>).last().map(|path| path.to_owned()).unwrap_or_default();
-                                    WebEnv::emit_to_analytics(
-                                        <span class="kw-2">&amp;</span>WebEvent::CoreEvent(Box::new(event.to_owned())),
-                                        <span class="kw-2">&amp;</span>model,
-                                        <span class="kw-2">&amp;</span>path
-                                    );
-                                }),
+                                    <span class="kw">let </span>path = location_hash
+                                        .split(<span class="string">'#'</span>)
+                                        .next_back()
+                                        .map(|path| path.to_owned())
+                                        .unwrap_or_default();
+                                    WebEnv::emit_to_analytics(name, data, <span class="kw-2">&amp;</span>model, <span class="kw-2">&amp;</span>path);
+                                },
                             ));
                         };
                         emit_to_ui
-                            .call1(<span class="kw-2">&amp;</span>JsValue::NULL, <span class="kw-2">&amp;</span>&lt;JsValue <span class="kw">as </span>JsValueSerdeExt&gt;::from_serde(<span class="kw-2">&amp;</span>event).expect(<span class="string">"Event handler: JsValue from Event"</span>))
+                            .call1(
+                                <span class="kw-2">&amp;</span>JsValue::NULL,
+                                <span class="kw-2">&amp;</span>&lt;JsValue <span class="kw">as </span>JsValueSerdeExt&gt;::from_serde(<span class="kw-2">&amp;</span>event)
+                                    .expect(<span class="string">"Event handler: JsValue from Event"</span>),
+                            )
                             .expect(<span class="string">"emit event failed"</span>);
                         future::ready(())
                     }));
@@ -582,12 +633,10 @@
 
 <span class="attr">#[wasm_bindgen]
 </span><span class="kw">pub fn </span>get_state(field: JsValue) -&gt; <span class="prelude-ty">Result</span>&lt;JsValue, JsValue&gt; {
-    <span class="kw">let </span>field_json = stringify(<span class="kw-2">&amp;</span>field);
-
     <span class="kw">let </span>field: WebModelField =
         JsValueSerdeExt::into_serde(<span class="kw-2">&amp;</span>field).map_err(|err| GetStateError::Field {
             error: err.to_string(),
-            json: field_json,
+            json: stringify(<span class="kw-2">&amp;</span>field),
         })<span class="question-mark">?</span>;
     <span class="kw">let </span>runtime = RUNTIME.read().expect(<span class="string">"runtime read failed"</span>);
     <span class="kw">let </span>runtime = runtime
@@ -604,19 +653,15 @@
 
 <span class="attr">#[wasm_bindgen]
 </span><span class="kw">pub fn </span>dispatch(action: JsValue, field: JsValue, location_hash: JsValue) -&gt; <span class="prelude-ty">Result</span>&lt;(), JsValue&gt; {
-    <span class="kw">let </span>action_json = stringify(<span class="kw-2">&amp;</span>action).unwrap_or_default();
-
-    <span class="kw">let </span>field_json = stringify(<span class="kw-2">&amp;</span>field);
-
     <span class="kw">let </span>action: Action =
         JsValueSerdeExt::into_serde(<span class="kw-2">&amp;</span>action).map_err(|err| DispatchError::Action {
             error: err.to_string(),
-            json: action_json,
+            json: stringify(<span class="kw-2">&amp;</span>action).unwrap_or_default(),
         })<span class="question-mark">?</span>;
     <span class="kw">let </span>field: <span class="prelude-ty">Option</span>&lt;WebModelField&gt; =
         JsValueSerdeExt::into_serde(<span class="kw-2">&amp;</span>field).map_err(|err| DispatchError::Field {
             error: err.to_string(),
-            json: field_json,
+            json: stringify(<span class="kw-2">&amp;</span>field),
         })<span class="question-mark">?</span>;
 
     <span class="kw">let </span>runtime_action: RuntimeAction&lt;WebEnv, WebModel&gt; = RuntimeAction { action, field };
@@ -641,14 +686,17 @@
 
     {
         <span class="kw">let </span>model = runtime.model().map_err(|<span class="kw">_</span>| State::ModelReadFailed)<span class="question-mark">?</span>;
-        <span class="kw">let </span>path = location_hash
-            .and_then(|location_hash| location_hash.split(<span class="string">'#'</span>).last().map(|path| path.to_owned()))
-            .unwrap_or_default();
-        WebEnv::emit_to_analytics(
-            <span class="kw-2">&amp;</span>WebEvent::CoreAction(Box::new(runtime_action.action.to_owned())),
-            <span class="kw-2">&amp;</span>model,
-            <span class="kw-2">&amp;</span>path,
-        );
+        <span class="kw">if let </span><span class="prelude-val">Some</span>((name, data)) = WebEnv::core_action_analytics(<span class="kw-2">&amp;</span>runtime_action.action, <span class="kw-2">&amp;</span>model) {
+            <span class="kw">let </span>path = location_hash
+                .and_then(|location_hash| {
+                    location_hash
+                        .split(<span class="string">'#'</span>)
+                        .next_back()
+                        .map(|path| path.to_owned())
+                })
+                .unwrap_or_default();
+            WebEnv::emit_to_analytics(name, data, <span class="kw-2">&amp;</span>model, <span class="kw-2">&amp;</span>path);
+        }
     }
 
     <span class="comment">// if you need to add the tracing (as it's a bit verbose)
@@ -675,9 +723,15 @@
     <span class="kw">let </span>model = runtime.model().expect(<span class="string">"model read failed"</span>);
     <span class="kw">let </span>path = location_hash
         .as_string()
-        .and_then(|location_hash| location_hash.split(<span class="string">'#'</span>).last().map(|path| path.to_owned()))
+        .and_then(|location_hash| {
+            location_hash
+                .split(<span class="string">'#'</span>)
+                .next_back()
+                .map(|path| path.to_owned())
+        })
         .unwrap_or_default();
-    WebEnv::emit_to_analytics(<span class="kw-2">&amp;</span>WebEvent::UIEvent(event), <span class="kw-2">&amp;</span>model, <span class="kw-2">&amp;</span>path);
+    <span class="kw">let </span>(name, data) = WebEnv::ui_event_analytics(<span class="kw-2">&amp;</span>event);
+    WebEnv::emit_to_analytics(name, data, <span class="kw-2">&amp;</span>model, <span class="kw-2">&amp;</span>path);
 }
 
 <span class="attr">#[wasm_bindgen]

@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["IntroData","IntroOutro"]};
+window.SIDEBAR_ITEMS = {"enum":["VideoScale"],"struct":["IntroData","IntroOutro","VideoInfo","VideoParams"]};
